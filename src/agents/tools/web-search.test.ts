@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { SecretInput } from "../../config/types.secrets.js";
 import { withEnv } from "../../test-utils/env.js";
 import { __testing } from "./web-search.js";
 
@@ -19,6 +20,7 @@ const {
 
 const kimiApiKeyEnv = ["KIMI_API", "KEY"].join("_");
 const moonshotApiKeyEnv = ["MOONSHOT_API", "KEY"].join("_");
+const secretRefApiKey: SecretInput = { secretRef: "providers.custom.test-api-key" };
 
 describe("web_search brave language param normalization", () => {
   it("normalizes and auto-corrects swapped Brave language params", () => {
@@ -106,6 +108,10 @@ describe("web_search date normalization", () => {
 describe("web_search grok config resolution", () => {
   it("uses config apiKey when provided", () => {
     expect(resolveGrokApiKey({ apiKey: "xai-test-key" })).toBe("xai-test-key"); // pragma: allowlist secret
+  });
+
+  it("preserves SecretRef config apiKey objects for runtime resolution", () => {
+    expect(resolveGrokApiKey({ apiKey: secretRefApiKey })).toEqual(secretRefApiKey);
   });
 
   it("returns undefined when no apiKey is available", () => {
@@ -227,6 +233,10 @@ describe("web_search kimi config resolution", () => {
     expect(resolveKimiApiKey({ apiKey: "kimi-test-key" })).toBe("kimi-test-key"); // pragma: allowlist secret
   });
 
+  it("preserves SecretRef config apiKey objects for runtime resolution", () => {
+    expect(resolveKimiApiKey({ apiKey: secretRefApiKey })).toEqual(secretRefApiKey);
+  });
+
   it("falls back to KIMI_API_KEY, then MOONSHOT_API_KEY", () => {
     const kimiEnvValue = "kimi-env"; // pragma: allowlist secret
     const moonshotEnvValue = "moonshot-env"; // pragma: allowlist secret
@@ -248,6 +258,13 @@ describe("web_search kimi config resolution", () => {
   it("resolves default model and baseUrl", () => {
     expect(resolveKimiModel({})).toBe("moonshot-v1-128k");
     expect(resolveKimiBaseUrl({})).toBe("https://api.moonshot.ai/v1");
+  });
+});
+
+describe("web_search provider apiKey normalization", () => {
+  it("preserves SecretRef config apiKey objects for provider resolution", () => {
+    expect(resolveGrokApiKey({ apiKey: secretRefApiKey })).toEqual(secretRefApiKey);
+    expect(resolveKimiApiKey({ apiKey: secretRefApiKey })).toEqual(secretRefApiKey);
   });
 });
 

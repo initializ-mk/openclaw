@@ -248,19 +248,19 @@ type BraveSearchResponse = {
 };
 
 type PerplexityConfig = {
-  apiKey?: string;
+  apiKey?: WebSearchConfig extends { perplexity?: { apiKey?: infer T } } ? T : string;
 };
 
 type PerplexityApiKeySource = "config" | "perplexity_env" | "none";
 
 type GrokConfig = {
-  apiKey?: string;
+  apiKey?: WebSearchConfig extends { grok?: { apiKey?: infer T } } ? T : string;
   model?: string;
   inlineCitations?: boolean;
 };
 
 type KimiConfig = {
-  apiKey?: string;
+  apiKey?: WebSearchConfig extends { kimi?: { apiKey?: infer T } } ? T : string;
   baseUrl?: string;
   model?: string;
 };
@@ -377,7 +377,7 @@ function extractGrokContent(data: GrokSearchResponse): {
 }
 
 type GeminiConfig = {
-  apiKey?: string;
+  apiKey?: WebSearchConfig extends { gemini?: { apiKey?: infer T } } ? T : string;
   model?: string;
 };
 
