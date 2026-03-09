@@ -1,7 +1,7 @@
 import { Type } from "@sinclair/typebox";
 import { formatCliCommand } from "../../cli/command-format.js";
 import type { OpenClawConfig } from "../../config/config.js";
-import { normalizeResolvedSecretInputString } from "../../config/types.secrets.js";
+import { coerceSecretRef, type SecretInput } from "../../config/types.secrets.js";
 import { logVerbose } from "../../globals.js";
 import { wrapWebContent } from "../../security/external-content.js";
 import { normalizeSecretInput } from "../../utils/normalize-secret-input.js";
@@ -248,19 +248,19 @@ type BraveSearchResponse = {
 };
 
 type PerplexityConfig = {
-  apiKey?: string;
+  apiKey?: SecretInput;
 };
 
 type PerplexityApiKeySource = "config" | "perplexity_env" | "none";
 
 type GrokConfig = {
-  apiKey?: string;
+  apiKey?: SecretInput;
   model?: string;
   inlineCitations?: boolean;
 };
 
 type KimiConfig = {
-  apiKey?: string;
+  apiKey?: SecretInput;
   baseUrl?: string;
   model?: string;
 };
@@ -377,7 +377,7 @@ function extractGrokContent(data: GrokSearchResponse): {
 }
 
 type GeminiConfig = {
-  apiKey?: string;
+  apiKey?: SecretInput;
   model?: string;
 };
 
@@ -429,15 +429,12 @@ function resolveSearchEnabled(params: { search?: WebSearchConfig; sandboxed?: bo
   return true;
 }
 
+function hasSecretInput(value: unknown): boolean {
+  return normalizeSecretInput(value).length > 0 || coerceSecretRef(value) !== null;
+}
+
 function resolveSearchApiKey(search?: WebSearchConfig): string | undefined {
-  const fromConfigRaw =
-    search && "apiKey" in search
-      ? normalizeResolvedSecretInputString({
-          value: search.apiKey,
-          path: "tools.web.search.apiKey",
-        })
-      : undefined;
-  const fromConfig = normalizeSecretInput(fromConfigRaw);
+  const fromConfig = search && "apiKey" in search ? normalizeSecretInput(search.apiKey) : "";
   const fromEnv = normalizeSecretInput(process.env.BRAVE_API_KEY);
   return fromConfig || fromEnv || undefined;
 }
@@ -508,14 +505,17 @@ function resolveSearchProvider(search?: WebSearchConfig): (typeof SEARCH_PROVIDE
     // 1. Perplexity
     const perplexityConfig = resolvePerplexityConfig(search);
     const { apiKey: perplexityKey } = resolvePerplexityApiKey(perplexityConfig);
-    if (perplexityKey) {
+    if (perplexityKey || hasSecretInput(perplexityConfig.apiKey)) {
       logVerbose(
         'web_search: no provider configured, auto-detected "perplexity" from available API keys',
       );
       return "perplexity";
     }
     // 2. Brave
-    if (resolveSearchApiKey(search)) {
+    if (
+      resolveSearchApiKey(search) ||
+      (search && "apiKey" in search && hasSecretInput(search.apiKey))
+    ) {
       logVerbose(
         'web_search: no provider configured, auto-detected "brave" from available API keys',
       );
@@ -523,7 +523,7 @@ function resolveSearchProvider(search?: WebSearchConfig): (typeof SEARCH_PROVIDE
     }
     // 3. Gemini
     const geminiConfig = resolveGeminiConfig(search);
-    if (resolveGeminiApiKey(geminiConfig)) {
+    if (resolveGeminiApiKey(geminiConfig) || hasSecretInput(geminiConfig.apiKey)) {
       logVerbose(
         'web_search: no provider configured, auto-detected "gemini" from available API keys',
       );
@@ -531,7 +531,7 @@ function resolveSearchProvider(search?: WebSearchConfig): (typeof SEARCH_PROVIDE
     }
     // 4. Grok
     const grokConfig = resolveGrokConfig(search);
-    if (resolveGrokApiKey(grokConfig)) {
+    if (resolveGrokApiKey(grokConfig) || hasSecretInput(grokConfig.apiKey)) {
       logVerbose(
         'web_search: no provider configured, auto-detected "grok" from available API keys',
       );
@@ -539,7 +539,7 @@ function resolveSearchProvider(search?: WebSearchConfig): (typeof SEARCH_PROVIDE
     }
     // 5. Kimi
     const kimiConfig = resolveKimiConfig(search);
-    if (resolveKimiApiKey(kimiConfig)) {
+    if (resolveKimiApiKey(kimiConfig) || hasSecretInput(kimiConfig.apiKey)) {
       logVerbose(
         'web_search: no provider configured, auto-detected "kimi" from available API keys',
       );
